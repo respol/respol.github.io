@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <title>3가족 모임 비용 정산기</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #f3f4f6;
+            color: #111827;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", Arial, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        .page {
+            width: 1100px;
+            margin: 0 auto;
+        }
+
+        .header {
+            margin-bottom: 18px;
+        }
+
+        .header h1 {
+            margin: 0 0 8px 0;
+            font-size: 30px;
+            line-height: 38px;
+            letter-spacing: -1px;
+        }
+
+        .header p {
+            margin: 0;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        .card-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .card-title h2 {
+            margin: 0;
+            font-size: 20px;
+            line-height: 28px;
+            letter-spacing: -0.5px;
+        }
+
+        .hint {
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+        .family-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .field label {
+            display: block;
+            margin-bottom: 6px;
+            color: #374151;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        input,
+        select,
+        button {
+            font-family: inherit;
+            font-size: 15px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            height: 42px;
+            padding: 0 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            background: #ffffff;
+            color: #111827;
+            outline: none;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: #111827;
+            box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
+        }
+
+        .expense-form {
+            display: grid;
+            grid-template-columns: 180px 1fr 220px 120px;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .btn {
+            height: 42px;
+            padding: 0 16px;
+            border: 0;
+            border-radius: 10px;
+            background: #111827;
+            color: #ffffff;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .btn:hover {
+            background: #374151;
+        }
+
+        .btn-secondary {
+            background: #4b5563;
+        }
+
+        .btn-secondary:hover {
+            background: #6b7280;
+        }
+
+        .btn-light {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        .btn-light:hover {
+            background: #d1d5db;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .summary-box {
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 14px;
+            background: #f9fafb;
+        }
+
+        .summary-name {
+            margin-bottom: 8px;
+            color: #374151;
+            font-size: 14px;
+            font-weight: 800;
+        }
+
+        .summary-paid {
+            font-size: 24px;
+            line-height: 32px;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+        }
+
+        .summary-sub {
+            margin-top: 4px;
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            table-layout: fixed;
+        }
+
+        th,
+        td {
+            padding: 11px 10px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            background: #f9fafb;
+            color: #374151;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        td {
+            font-size: 14px;
+        }
+
+        .col-payer {
+            width: 170px;
+        }
+
+        .col-amount {
+            width: 180px;
+            text-align: right;
+        }
+
+        .col-action {
+            width: 90px;
+            text-align: center;
+        }
+
+        .empty {
+            padding: 34px 10px;
+            color: #9ca3af;
+            text-align: center;
+            border: 1px dashed #d1d5db;
+            border-radius: 12px;
+            background: #f9fafb;
+        }
+
+        .result-total {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .result-box {
+            padding: 16px;
+            border-radius: 12px;
+            background: #111827;
+            color: #ffffff;
+        }
+
+        .result-label {
+            margin-bottom: 6px;
+            color: #d1d5db;
+            font-size: 13px;
+        }
+
+        .result-value {
+            font-size: 24px;
+            line-height: 32px;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+        }
+
+        .settlement-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .settlement-item {
+            padding: 14px 16px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            background: #f9fafb;
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .settlement-arrow {
+            color: #6b7280;
+            padding: 0 8px;
+        }
+
+        .settlement-money {
+            color: #ef4444;
+        }
+
+        .note {
+            margin-top: 10px;
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+        .warning-note {
+            margin-top: 10px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #fff7ed;
+            color: #9a3412;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .small-btn {
+            height: 30px;
+            padding: 0 10px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 1160px) {
+            body {
+                padding: 20px;
+            }
+
+            .page {
+                width: 980px;
+            }
+
+            .expense-form {
+                grid-template-columns: 160px 1fr 180px 110px;
+            }
+        }
+
+        @media (max-width: 1020px) {
+            .page {
+                width: 720px;
+            }
+
+            .family-grid,
+            .summary-grid,
+            .result-total {
+                grid-template-columns: 1fr;
+            }
+
+            .expense-form {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 760px) {
+            body {
+                padding: 14px;
+            }
+
+            .page {
+                width: 360px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+                line-height: 32px;
+            }
+
+            .card {
+                padding: 16px;
+            }
+
+            .card-title {
+                display: block;
+            }
+
+            .toolbar {
+                margin-top: 10px;
+            }
+
+            .col-payer {
+                width: 100px;
+            }
+
+            .col-amount {
+                width: 120px;
+            }
+
+            .col-action {
+                width: 70px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <div class="header">
+        <h1>3가족 모임 비용 정산기</h1>
+        <p>가족 이름과 지출 내역을 입력하면, 각 가족이 최종적으로 얼마를 보내야 하는지 계산합니다.</p>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <h2>가족 이름 입력</h2>
+            <span class="hint">이름을 바꾸면 아래 지출자 선택 목록과 정산 결과에도 바로 반영됩니다.</span>
+        </div>
+
+        <div class="family-grid">
+            <div class="field">
+                <label for="familyName0">가족 1</label>
+                <input type="text" id="familyName0" value="가족 1" placeholder="예: 시후네">
+            </div>
+            <div class="field">
+                <label for="familyName1">가족 2</label>
+                <input type="text" id="familyName1" value="가족 2" placeholder="예: 희윤이네">
+            </div>
+            <div class="field">
+                <label for="familyName2">가족 3</label>
+                <input type="text" id="familyName2" value="가족 3" placeholder="예: 재희네">
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <h2>지출 내역 추가</h2>
+            <span class="hint">금액은 숫자만 입력해도 되고, 콤마가 있어도 됩니다.</span>
+        </div>
+
+        <div class="expense-form">
+            <div class="field">
+                <label for="payerSelect">지출한 가족</label>
+                <select id="payerSelect"></select>
+            </div>
+            <div class="field">
+                <label for="expenseTitle">지출 내용</label>
+                <input type="text" id="expenseTitle" placeholder="예: 저녁식사, 숙소, 장보기">
+            </div>
+            <div class="field">
+                <label for="expenseAmount">금액</label>
+                <input type="text" id="expenseAmount" inputmode="numeric" placeholder="예: 120000">
+            </div>
+            <button type="button" class="btn" onclick="addExpense()">추가</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <h2>가족별 지출 합계</h2>
+            <div class="toolbar">
+                <button type="button" class="btn btn-secondary" onclick="calculateSettlement()">정산 계산</button>
+                <button type="button" class="btn btn-light" onclick="copyResult()">결과 복사</button>
+                <button type="button" class="btn btn-danger" onclick="resetAll()">초기화</button>
+            </div>
+        </div>
+
+        <div id="summaryArea" class="summary-grid"></div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <h2>지출 상세 내역</h2>
+            <span class="hint" id="expenseCountText">0건</span>
+        </div>
+
+        <div id="expenseListArea"></div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <h2>정산 결과</h2>
+            <span class="hint">3가족 균등 부담 / 소수점 올림 기준</span>
+        </div>
+
+        <div id="resultArea">
+            <div class="empty">지출 내역을 추가한 뒤 정산 계산 버튼을 눌러주세요.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var STORAGE_KEY = "three_family_settlement_v3";
+    var expenses = [];
+
+    function getFamilyNames() {
+        var names = [];
+        var i;
+        var value;
+
+        for (i = 0; i < 3; i++) {
+            value = document.getElementById("familyName" + i).value.replace(/^\s+|\s+$/g, "");
+            if (!value) {
+                value = "가족 " + (i + 1);
+            }
+            names.push(value);
+        }
+
+        return names;
+    }
+
+    function numberFormat(value) {
+        var num = parseInt(value, 10);
+
+        if (isNaN(num)) {
+            num = 0;
+        }
+
+        return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
+    function parseAmount(value) {
+        var cleanValue = String(value || "").replace(/,/g, "").replace(/[^\d]/g, "");
+        var amount = parseInt(cleanValue, 10);
+
+        if (isNaN(amount)) {
+            return 0;
+        }
+
+        return amount;
+    }
+
+    function escapeHtml(value) {
+        return String(value || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function saveData() {
+        var data = {
+            familyNames: getFamilyNames(),
+            expenses: expenses
+        };
+
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+            // localStorage 사용 불가 환경에서는 저장하지 않음
+        }
+    }
+
+    function loadData() {
+        var rawData;
+        var data;
+        var i;
+
+        try {
+            rawData = localStorage.getItem(STORAGE_KEY);
+            if (!rawData) {
+                return;
+            }
+
+            data = JSON.parse(rawData);
+
+            if (data.familyNames && data.familyNames.length === 3) {
+                for (i = 0; i < 3; i++) {
+                    document.getElementById("familyName" + i).value = data.familyNames[i];
+                }
+            }
+
+            if (data.expenses && data.expenses.length) {
+                expenses = data.expenses;
+            }
+        } catch (e) {
+            expenses = [];
+        }
+    }
+
+    function renderFamilySelect() {
+        var names = getFamilyNames();
+        var select = document.getElementById("payerSelect");
+        var currentValue = select.value;
+        var html = "";
+        var i;
+
+        for (i = 0; i < names.length; i++) {
+            html += '<option value="' + i + '">' + escapeHtml(names[i]) + '</option>';
+        }
+
+        select.innerHTML = html;
+
+        if (currentValue === "0" || currentValue === "1" || currentValue === "2") {
+            select.value = currentValue;
+        }
+    }
+
+    function getTotals() {
+        var totals = [0, 0, 0];
+        var i;
+        var familyIndex;
+
+        for (i = 0; i < expenses.length; i++) {
+            familyIndex = parseInt(expenses[i].familyIndex, 10);
+            if (familyIndex >= 0 && familyIndex <= 2) {
+                totals[familyIndex] += parseAmount(expenses[i].amount);
+            }
+        }
+
+        return totals;
+    }
+
+    function renderSummary() {
+        var names = getFamilyNames();
+        var totals = getTotals();
+        var area = document.getElementById("summaryArea");
+        var html = "";
+        var i;
+
+        for (i = 0; i < 3; i++) {
+            html += ''
+                + '<div class="summary-box">'
+                + '    <div class="summary-name">' + escapeHtml(names[i]) + '</div>'
+                + '    <div class="summary-paid">' + numberFormat(totals[i]) + '원</div>'
+                + '    <div class="summary-sub">현재까지 지출한 금액</div>'
+                + '</div>';
+        }
+
+        area.innerHTML = html;
+    }
+
+    function renderExpenseList() {
+        var names = getFamilyNames();
+        var area = document.getElementById("expenseListArea");
+        var countText = document.getElementById("expenseCountText");
+        var html = "";
+        var i;
+        var item;
+        var payerName;
+
+        countText.innerHTML = expenses.length + "건";
+
+        if (!expenses.length) {
+            area.innerHTML = '<div class="empty">아직 입력된 지출 내역이 없습니다.</div>';
+            return;
+        }
+
+        html += '<table>';
+        html += '    <thead>';
+        html += '        <tr>';
+        html += '            <th class="col-payer">지출 가족</th>';
+        html += '            <th>지출 내용</th>';
+        html += '            <th class="col-amount">금액</th>';
+        html += '            <th class="col-action">삭제</th>';
+        html += '        </tr>';
+        html += '    </thead>';
+        html += '    <tbody>';
+
+        for (i = 0; i < expenses.length; i++) {
+            item = expenses[i];
+            payerName = names[item.familyIndex] || "가족 " + (item.familyIndex + 1);
+
+            html += '        <tr>';
+            html += '            <td class="col-payer">' + escapeHtml(payerName) + '</td>';
+            html += '            <td>' + escapeHtml(item.title || "-") + '</td>';
+            html += '            <td class="col-amount">' + numberFormat(item.amount) + '원</td>';
+            html += '            <td class="col-action"><button type="button" class="btn btn-danger small-btn" onclick="removeExpense(' + i + ')">삭제</button></td>';
+            html += '        </tr>';
+        }
+
+        html += '    </tbody>';
+        html += '</table>';
+
+        area.innerHTML = html;
+    }
+
+    function renderAll() {
+        renderFamilySelect();
+        renderSummary();
+        renderExpenseList();
+    }
+
+    window.addExpense = function () {
+        var familyIndex = parseInt(document.getElementById("payerSelect").value, 10);
+        var title = document.getElementById("expenseTitle").value.replace(/^\s+|\s+$/g, "");
+        var amount = parseAmount(document.getElementById("expenseAmount").value);
+
+        if (familyIndex < 0 || familyIndex > 2 || isNaN(familyIndex)) {
+            alert("지출한 가족을 선택해 주세요.");
+            return;
+        }
+
+        if (!title) {
+            alert("지출 내용을 입력해 주세요.");
+            document.getElementById("expenseTitle").focus();
+            return;
+        }
+
+        if (amount <= 0) {
+            alert("금액을 입력해 주세요.");
+            document.getElementById("expenseAmount").focus();
+            return;
+        }
+
+        expenses.push({
+            familyIndex: familyIndex,
+            title: title,
+            amount: amount
+        });
+
+        document.getElementById("expenseTitle").value = "";
+        document.getElementById("expenseAmount").value = "";
+        document.getElementById("expenseTitle").focus();
+
+        saveData();
+        renderAll();
+        calculateSettlement();
+    };
+
+    window.removeExpense = function (index) {
+        if (index < 0 || index >= expenses.length) {
+            return;
+        }
+
+        expenses.splice(index, 1);
+        saveData();
+        renderAll();
+        calculateSettlement();
+    };
+
+    window.calculateSettlement = function () {
+        var names = getFamilyNames();
+        var totals = getTotals();
+        var totalAmount = totals[0] + totals[1] + totals[2];
+        var shareAmount = Math.ceil(totalAmount / 3);
+        var roundedTotal = shareAmount * 3;
+        var roundedDiff = roundedTotal - totalAmount;
+        var payers = [];
+        var receivers = [];
+        var settlements = [];
+        var i;
+        var diff;
+        var payer;
+        var receiver;
+        var moveAmount;
+        var html = "";
+
+        if (totalAmount <= 0) {
+            document.getElementById("resultArea").innerHTML = '<div class="empty">정산할 지출 금액이 없습니다.</div>';
+            return;
+        }
+
+        /*
+            소수점 올림 기준:
+            - 가족당 부담액 = Math.ceil(전체 지출 / 3)
+            - 이 기준은 총액이 3으로 나누어떨어지지 않을 때 전체 부담 합계가 실제 지출보다 1~2원 커질 수 있음
+            - 화면에는 올림 차액을 별도 안내함
+        */
+        for (i = 0; i < 3; i++) {
+            diff = totals[i] - shareAmount;
+
+            if (diff > 0) {
+                receivers.push({
+                    index: i,
+                    name: names[i],
+                    amount: diff
+                });
+            } else if (diff < 0) {
+                payers.push({
+                    index: i,
+                    name: names[i],
+                    amount: Math.abs(diff)
+                });
+            }
+        }
+
+        while (payers.length > 0 && receivers.length > 0) {
+            payer = payers[0];
+            receiver = receivers[0];
+            moveAmount = Math.min(payer.amount, receiver.amount);
+
+            if (moveAmount > 0) {
+                settlements.push({
+                    from: payer.name,
+                    to: receiver.name,
+                    amount: moveAmount
+                });
+            }
+
+            payer.amount -= moveAmount;
+            receiver.amount -= moveAmount;
+
+            if (payer.amount <= 0) {
+                payers.shift();
+            }
+
+            if (receiver.amount <= 0) {
+                receivers.shift();
+            }
+        }
+
+        html += '<div class="result-total">';
+        html += '    <div class="result-box">';
+        html += '        <div class="result-label">전체 지출</div>';
+        html += '        <div class="result-value">' + numberFormat(totalAmount) + '원</div>';
+        html += '    </div>';
+        html += '    <div class="result-box">';
+        html += '        <div class="result-label">가족당 부담액</div>';
+        html += '        <div class="result-value">' + numberFormat(shareAmount) + '원</div>';
+        html += '    </div>';
+        html += '    <div class="result-box">';
+        html += '        <div class="result-label">올림 기준 총 부담액</div>';
+        html += '        <div class="result-value">' + numberFormat(roundedTotal) + '원</div>';
+        html += '    </div>';
+        html += '</div>';
+
+        if (roundedDiff > 0) {
+            html += '<div class="warning-note">총액이 3으로 나누어떨어지지 않아 가족당 부담액을 올림 처리했습니다. 실제 지출액보다 ' + numberFormat(roundedDiff) + '원 크게 계산됩니다.</div>';
+        }
+
+        html += '<div class="note">';
+        html += '기준: 전체 지출 ' + numberFormat(totalAmount) + '원 ÷ 3가족 = 가족당 ' + numberFormat(shareAmount) + '원 부담';
+        html += '</div>';
+
+        if (!settlements.length) {
+            html += '<div class="empty" style="margin-top:14px;">추가로 주고받을 금액이 없습니다.</div>';
+        } else {
+            html += '<div class="settlement-list" style="margin-top:14px;">';
+
+            for (i = 0; i < settlements.length; i++) {
+                html += '<div class="settlement-item">';
+                html += '    ' + escapeHtml(settlements[i].from);
+                html += '    <span class="settlement-arrow">→</span>';
+                html += '    ' + escapeHtml(settlements[i].to);
+                html += '    <span class="settlement-arrow">:</span>';
+                html += '    <span class="settlement-money">' + numberFormat(settlements[i].amount) + '원</span>';
+                html += '</div>';
+            }
+
+            html += '</div>';
+        }
+
+        document.getElementById("resultArea").innerHTML = html;
+        saveData();
+    };
+
+    window.copyResult = function () {
+        var names = getFamilyNames();
+        var totals = getTotals();
+        var totalAmount = totals[0] + totals[1] + totals[2];
+        var shareAmount = Math.ceil(totalAmount / 3);
+        var roundedTotal = shareAmount * 3;
+        var roundedDiff = roundedTotal - totalAmount;
+        var payers = [];
+        var receivers = [];
+        var lines = [];
+        var i;
+        var diff;
+        var payer;
+        var receiver;
+        var moveAmount;
+
+        if (totalAmount <= 0) {
+            alert("복사할 정산 결과가 없습니다.");
+            return;
+        }
+
+        lines.push("[3가족 모임 비용 정산]");
+        lines.push("전체 지출: " + numberFormat(totalAmount) + "원");
+        lines.push("가족당 부담액: " + numberFormat(shareAmount) + "원");
+        lines.push("올림 기준 총 부담액: " + numberFormat(roundedTotal) + "원");
+
+        if (roundedDiff > 0) {
+            lines.push("올림 차액: " + numberFormat(roundedDiff) + "원");
+        }
+
+        lines.push("");
+
+        for (i = 0; i < 3; i++) {
+            lines.push(names[i] + " 지출: " + numberFormat(totals[i]) + "원");
+        }
+
+        lines.push("");
+        lines.push("[보낼 금액]");
+
+        for (i = 0; i < 3; i++) {
+            diff = totals[i] - shareAmount;
+
+            if (diff > 0) {
+                receivers.push({
+                    name: names[i],
+                    amount: diff
+                });
+            } else if (diff < 0) {
+                payers.push({
+                    name: names[i],
+                    amount: Math.abs(diff)
+                });
+            }
+        }
+
+        while (payers.length > 0 && receivers.length > 0) {
+            payer = payers[0];
+            receiver = receivers[0];
+            moveAmount = Math.min(payer.amount, receiver.amount);
+
+            if (moveAmount > 0) {
+                lines.push(payer.name + " → " + receiver.name + " : " + numberFormat(moveAmount) + "원");
+            }
+
+            payer.amount -= moveAmount;
+            receiver.amount -= moveAmount;
+
+            if (payer.amount <= 0) {
+                payers.shift();
+            }
+
+            if (receiver.amount <= 0) {
+                receivers.shift();
+            }
+        }
+
+        if (lines[lines.length - 1] === "[보낼 금액]") {
+            lines.push("추가로 주고받을 금액 없음");
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(lines.join("\n")).then(function () {
+                alert("정산 결과를 복사했습니다.");
+            }).catch(function () {
+                fallbackCopy(lines.join("\n"));
+            });
+        } else {
+            fallbackCopy(lines.join("\n"));
+        }
+    };
+
+    function fallbackCopy(text) {
+        var textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.left = "-9999px";
+        textarea.style.top = "-9999px";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+
+        try {
+            document.execCommand("copy");
+            alert("정산 결과를 복사했습니다.");
+        } catch (e) {
+            alert("복사에 실패했습니다. 브라우저에서 직접 선택해 복사해 주세요.");
+        }
+
+        document.body.removeChild(textarea);
+    }
+
+    window.resetAll = function () {
+        if (!confirm("입력한 가족 이름과 지출 내역을 모두 초기화할까요?")) {
+            return;
+        }
+
+        expenses = [];
+        document.getElementById("familyName0").value = "가족 1";
+        document.getElementById("familyName1").value = "가족 2";
+        document.getElementById("familyName2").value = "가족 3";
+        document.getElementById("expenseTitle").value = "";
+        document.getElementById("expenseAmount").value = "";
+        document.getElementById("resultArea").innerHTML = '<div class="empty">지출 내역을 추가한 뒤 정산 계산 버튼을 눌러주세요.</div>';
+
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {
+            // localStorage 사용 불가 환경에서는 무시
+        }
+
+        renderAll();
+    };
+
+    function bindEvents() {
+        var i;
+
+        for (i = 0; i < 3; i++) {
+            document.getElementById("familyName" + i).onkeyup = function () {
+                renderAll();
+                saveData();
+            };
+
+            document.getElementById("familyName" + i).onchange = function () {
+                renderAll();
+                saveData();
+                calculateSettlement();
+            };
+        }
+
+        document.getElementById("expenseAmount").onkeyup = function (event) {
+            var amount = parseAmount(this.value);
+
+            if (amount > 0) {
+                this.value = numberFormat(amount);
+            } else {
+                this.value = "";
+            }
+
+            if (event.keyCode === 13) {
+                addExpense();
+            }
+        };
+
+        document.getElementById("expenseTitle").onkeyup = function (event) {
+            if (event.keyCode === 13) {
+                addExpense();
+            }
+        };
+    }
+
+    loadData();
+    bindEvents();
+    renderAll();
+})();
+</script>
+</body>
+</html>
