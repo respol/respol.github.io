@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="utf-8">
-    <title>3가족 모임 비용 정산기</title>
+    <title>가족 모임 비용 정산기</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
         * {
@@ -70,10 +70,21 @@
             font-size: 13px;
         }
 
-        .family-grid {
+        .family-list {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: 1fr 1fr;
             gap: 12px;
+        }
+
+        .family-item {
+            display: grid;
+            grid-template-columns: 1fr 82px;
+            gap: 8px;
+            align-items: end;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            background: #f9fafb;
         }
 
         .field label {
@@ -125,6 +136,7 @@
             color: #ffffff;
             font-weight: 800;
             cursor: pointer;
+            white-space: nowrap;
         }
 
         .btn:hover {
@@ -154,6 +166,11 @@
 
         .btn-danger:hover {
             background: #dc2626;
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
         }
 
         .toolbar {
@@ -337,7 +354,7 @@
                 width: 720px;
             }
 
-            .family-grid,
+            .family-list,
             .summary-grid,
             .result-total {
                 grid-template-columns: 1fr;
@@ -374,6 +391,10 @@
                 margin-top: 10px;
             }
 
+            .family-item {
+                grid-template-columns: 1fr;
+            }
+
             .col-payer {
                 width: 100px;
             }
@@ -391,30 +412,20 @@
 <body>
 <div class="page">
     <div class="header">
-        <h1>3가족 모임 비용 정산기</h1>
-        <p>가족 이름과 지출 내역을 입력하면, 각 가족이 최종적으로 얼마를 보내야 하는지 계산합니다.</p>
+        <h1>가족 모임 비용 정산기</h1>
+        <p>가족을 추가하고 지출 내역을 입력하면, 각 가족이 최종적으로 얼마를 보내야 하는지 계산합니다.</p>
     </div>
 
     <div class="card">
         <div class="card-title">
-            <h2>가족 이름 입력</h2>
-            <span class="hint">이름을 바꾸면 아래 지출자 선택 목록과 정산 결과에도 바로 반영됩니다.</span>
+            <h2>가족 입력</h2>
+            <div class="toolbar">
+                <button type="button" class="btn" onclick="addFamily()">가족 추가</button>
+            </div>
         </div>
 
-        <div class="family-grid">
-            <div class="field">
-                <label for="familyName0">가족 1</label>
-                <input type="text" id="familyName0" value="가족 1" placeholder="예: 시후네">
-            </div>
-            <div class="field">
-                <label for="familyName1">가족 2</label>
-                <input type="text" id="familyName1" value="가족 2" placeholder="예: 희윤이네">
-            </div>
-            <div class="field">
-                <label for="familyName2">가족 3</label>
-                <input type="text" id="familyName2" value="가족 3" placeholder="예: 재희네">
-            </div>
-        </div>
+        <div id="familyList" class="family-list"></div>
+        <div class="note">최소 2가족 이상 있어야 정산할 수 있습니다. 가족을 삭제하면 해당 가족의 지출 내역도 함께 삭제됩니다.</div>
     </div>
 
     <div class="card">
@@ -465,7 +476,7 @@
     <div class="card">
         <div class="card-title">
             <h2>정산 결과</h2>
-            <span class="hint">3가족 균등 부담 / 소수점 올림 기준</span>
+            <span class="hint">가족 수 기준 균등 부담 / 소수점 올림 기준</span>
         </div>
 
         <div id="resultArea">
@@ -476,23 +487,23 @@
 
 <script>
 (function () {
-    var STORAGE_KEY = "three_family_settlement_v3";
+    var STORAGE_KEY = "family_settlement_dynamic_v1";
+    var OLD_STORAGE_KEY = "three_family_settlement_v3";
+    var families = [];
     var expenses = [];
 
-    function getFamilyNames() {
-        var names = [];
-        var i;
-        var value;
+    function initDefaultData() {
+        families = [
+            { id: makeId(), name: "가족 1" },
+            { id: makeId(), name: "가족 2" },
+            { id: makeId(), name: "가족 3" }
+        ];
 
-        for (i = 0; i < 3; i++) {
-            value = document.getElementById("familyName" + i).value.replace(/^\s+|\s+$/g, "");
-            if (!value) {
-                value = "가족 " + (i + 1);
-            }
-            names.push(value);
-        }
+        expenses = [];
+    }
 
-        return names;
+    function makeId() {
+        return "f" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000000);
     }
 
     function numberFormat(value) {
@@ -525,9 +536,21 @@
             .replace(/'/g, "&#039;");
     }
 
+    function getFamilyNameById(familyId) {
+        var i;
+
+        for (i = 0; i < families.length; i++) {
+            if (families[i].id === familyId) {
+                return families[i].name || "가족 " + (i + 1);
+            }
+        }
+
+        return "삭제된 가족";
+    }
+
     function saveData() {
         var data = {
-            familyNames: getFamilyNames(),
+            families: families,
             expenses: expenses
         };
 
@@ -541,57 +564,131 @@
     function loadData() {
         var rawData;
         var data;
+        var oldRawData;
+        var oldData;
         var i;
+        var oldFamily;
 
         try {
             rawData = localStorage.getItem(STORAGE_KEY);
-            if (!rawData) {
-                return;
-            }
 
-            data = JSON.parse(rawData);
+            if (rawData) {
+                data = JSON.parse(rawData);
 
-            if (data.familyNames && data.familyNames.length === 3) {
-                for (i = 0; i < 3; i++) {
-                    document.getElementById("familyName" + i).value = data.familyNames[i];
+                if (data.families && data.families.length >= 2) {
+                    families = data.families;
+                }
+
+                if (data.expenses && data.expenses.length) {
+                    expenses = data.expenses;
+                }
+
+                if (families.length >= 2) {
+                    return;
                 }
             }
 
-            if (data.expenses && data.expenses.length) {
-                expenses = data.expenses;
+            /*
+                기존 3가족 고정 버전에서 저장한 데이터가 있으면 1회 변환함.
+                기존 데이터 구조:
+                - familyNames: ["가족 1", "가족 2", "가족 3"]
+                - expenses: [{ familyIndex: 0, title: "...", amount: 1000 }]
+            */
+            oldRawData = localStorage.getItem(OLD_STORAGE_KEY);
+
+            if (oldRawData) {
+                oldData = JSON.parse(oldRawData);
+
+                if (oldData.familyNames && oldData.familyNames.length) {
+                    families = [];
+                    expenses = [];
+
+                    for (i = 0; i < oldData.familyNames.length; i++) {
+                        families.push({
+                            id: makeId(),
+                            name: oldData.familyNames[i] || "가족 " + (i + 1)
+                        });
+                    }
+
+                    if (oldData.expenses && oldData.expenses.length) {
+                        for (i = 0; i < oldData.expenses.length; i++) {
+                            oldFamily = families[oldData.expenses[i].familyIndex];
+
+                            if (oldFamily) {
+                                expenses.push({
+                                    familyId: oldFamily.id,
+                                    title: oldData.expenses[i].title || "-",
+                                    amount: parseAmount(oldData.expenses[i].amount)
+                                });
+                            }
+                        }
+                    }
+
+                    saveData();
+                    return;
+                }
             }
+
+            initDefaultData();
         } catch (e) {
-            expenses = [];
+            initDefaultData();
         }
     }
 
+    function renderFamilyList() {
+        var area = document.getElementById("familyList");
+        var html = "";
+        var i;
+        var disabledText;
+
+        for (i = 0; i < families.length; i++) {
+            disabledText = families.length <= 2 ? " disabled" : "";
+
+            html += ''
+                + '<div class="family-item">'
+                + '    <div class="field">'
+                + '        <label for="familyName_' + escapeHtml(families[i].id) + '">가족 ' + (i + 1) + '</label>'
+                + '        <input type="text" id="familyName_' + escapeHtml(families[i].id) + '" value="' + escapeHtml(families[i].name) + '" placeholder="예: 시후네" onkeyup="updateFamilyName(\'' + families[i].id + '\', this.value)" onchange="updateFamilyName(\'' + families[i].id + '\', this.value, true)">'
+                + '    </div>'
+                + '    <button type="button" class="btn btn-danger" onclick="removeFamily(\'' + families[i].id + '\')"' + disabledText + '>삭제</button>'
+                + '</div>';
+        }
+
+        area.innerHTML = html;
+    }
+
     function renderFamilySelect() {
-        var names = getFamilyNames();
         var select = document.getElementById("payerSelect");
         var currentValue = select.value;
         var html = "";
         var i;
 
-        for (i = 0; i < names.length; i++) {
-            html += '<option value="' + i + '">' + escapeHtml(names[i]) + '</option>';
+        for (i = 0; i < families.length; i++) {
+            html += '<option value="' + escapeHtml(families[i].id) + '">' + escapeHtml(families[i].name || "가족 " + (i + 1)) + '</option>';
         }
 
         select.innerHTML = html;
 
-        if (currentValue === "0" || currentValue === "1" || currentValue === "2") {
+        if (currentValue) {
             select.value = currentValue;
+        }
+
+        if (!select.value && families.length) {
+            select.value = families[0].id;
         }
     }
 
     function getTotals() {
-        var totals = [0, 0, 0];
+        var totals = {};
         var i;
-        var familyIndex;
+
+        for (i = 0; i < families.length; i++) {
+            totals[families[i].id] = 0;
+        }
 
         for (i = 0; i < expenses.length; i++) {
-            familyIndex = parseInt(expenses[i].familyIndex, 10);
-            if (familyIndex >= 0 && familyIndex <= 2) {
-                totals[familyIndex] += parseAmount(expenses[i].amount);
+            if (typeof totals[expenses[i].familyId] !== "undefined") {
+                totals[expenses[i].familyId] += parseAmount(expenses[i].amount);
             }
         }
 
@@ -599,17 +696,19 @@
     }
 
     function renderSummary() {
-        var names = getFamilyNames();
         var totals = getTotals();
         var area = document.getElementById("summaryArea");
         var html = "";
         var i;
+        var family;
 
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < families.length; i++) {
+            family = families[i];
+
             html += ''
                 + '<div class="summary-box">'
-                + '    <div class="summary-name">' + escapeHtml(names[i]) + '</div>'
-                + '    <div class="summary-paid">' + numberFormat(totals[i]) + '원</div>'
+                + '    <div class="summary-name">' + escapeHtml(family.name || "가족 " + (i + 1)) + '</div>'
+                + '    <div class="summary-paid">' + numberFormat(totals[family.id]) + '원</div>'
                 + '    <div class="summary-sub">현재까지 지출한 금액</div>'
                 + '</div>';
         }
@@ -618,7 +717,6 @@
     }
 
     function renderExpenseList() {
-        var names = getFamilyNames();
         var area = document.getElementById("expenseListArea");
         var countText = document.getElementById("expenseCountText");
         var html = "";
@@ -646,7 +744,7 @@
 
         for (i = 0; i < expenses.length; i++) {
             item = expenses[i];
-            payerName = names[item.familyIndex] || "가족 " + (item.familyIndex + 1);
+            payerName = getFamilyNameById(item.familyId);
 
             html += '        <tr>';
             html += '            <td class="col-payer">' + escapeHtml(payerName) + '</td>';
@@ -663,105 +761,67 @@
     }
 
     function renderAll() {
+        renderFamilyList();
         renderFamilySelect();
         renderSummary();
         renderExpenseList();
     }
 
-    window.addExpense = function () {
-        var familyIndex = parseInt(document.getElementById("payerSelect").value, 10);
-        var title = document.getElementById("expenseTitle").value.replace(/^\s+|\s+$/g, "");
-        var amount = parseAmount(document.getElementById("expenseAmount").value);
-
-        if (familyIndex < 0 || familyIndex > 2 || isNaN(familyIndex)) {
-            alert("지출한 가족을 선택해 주세요.");
-            return;
-        }
-
-        if (!title) {
-            alert("지출 내용을 입력해 주세요.");
-            document.getElementById("expenseTitle").focus();
-            return;
-        }
-
-        if (amount <= 0) {
-            alert("금액을 입력해 주세요.");
-            document.getElementById("expenseAmount").focus();
-            return;
-        }
-
-        expenses.push({
-            familyIndex: familyIndex,
-            title: title,
-            amount: amount
-        });
-
-        document.getElementById("expenseTitle").value = "";
-        document.getElementById("expenseAmount").value = "";
-        document.getElementById("expenseTitle").focus();
-
-        saveData();
-        renderAll();
-        calculateSettlement();
-    };
-
-    window.removeExpense = function (index) {
-        if (index < 0 || index >= expenses.length) {
-            return;
-        }
-
-        expenses.splice(index, 1);
-        saveData();
-        renderAll();
-        calculateSettlement();
-    };
-
-    window.calculateSettlement = function () {
-        var names = getFamilyNames();
+    function getSettlementData() {
         var totals = getTotals();
-        var totalAmount = totals[0] + totals[1] + totals[2];
-        var shareAmount = Math.ceil(totalAmount / 3);
-        var roundedTotal = shareAmount * 3;
-        var roundedDiff = roundedTotal - totalAmount;
+        var familyCount = families.length;
+        var totalAmount = 0;
+        var shareAmount = 0;
+        var roundedTotal = 0;
+        var roundedDiff = 0;
         var payers = [];
         var receivers = [];
         var settlements = [];
         var i;
+        var family;
+        var paidAmount;
         var diff;
         var payer;
         var receiver;
         var moveAmount;
-        var html = "";
 
-        if (totalAmount <= 0) {
-            document.getElementById("resultArea").innerHTML = '<div class="empty">정산할 지출 금액이 없습니다.</div>';
-            return;
+        for (i = 0; i < families.length; i++) {
+            totalAmount += totals[families[i].id];
         }
 
-        /*
-            소수점 올림 기준:
-            - 가족당 부담액 = Math.ceil(전체 지출 / 3)
-            - 이 기준은 총액이 3으로 나누어떨어지지 않을 때 전체 부담 합계가 실제 지출보다 1~2원 커질 수 있음
-            - 화면에는 올림 차액을 별도 안내함
-        */
-        for (i = 0; i < 3; i++) {
-            diff = totals[i] - shareAmount;
+        if (familyCount > 0) {
+            shareAmount = Math.ceil(totalAmount / familyCount);
+        }
+
+        roundedTotal = shareAmount * familyCount;
+        roundedDiff = roundedTotal - totalAmount;
+
+        for (i = 0; i < families.length; i++) {
+            family = families[i];
+            paidAmount = totals[family.id];
+            diff = paidAmount - shareAmount;
 
             if (diff > 0) {
                 receivers.push({
-                    index: i,
-                    name: names[i],
+                    id: family.id,
+                    name: family.name || "가족 " + (i + 1),
                     amount: diff
                 });
             } else if (diff < 0) {
                 payers.push({
-                    index: i,
-                    name: names[i],
+                    id: family.id,
+                    name: family.name || "가족 " + (i + 1),
                     amount: Math.abs(diff)
                 });
             }
         }
 
+        /*
+            가족당 부담액을 무조건 올림 처리하면,
+            총 부담액이 실제 지출보다 커질 수 있다.
+            이 경우 payers 합계가 receivers 합계보다 roundedDiff만큼 크므로,
+            실제로 받을 가족이 있는 금액까지만 매칭한다.
+        */
         while (payers.length > 0 && receivers.length > 0) {
             payer = payers[0];
             receiver = receivers[0];
@@ -787,41 +847,182 @@
             }
         }
 
+        return {
+            totals: totals,
+            totalAmount: totalAmount,
+            familyCount: familyCount,
+            shareAmount: shareAmount,
+            roundedTotal: roundedTotal,
+            roundedDiff: roundedDiff,
+            settlements: settlements
+        };
+    }
+
+    window.addFamily = function () {
+        families.push({
+            id: makeId(),
+            name: "가족 " + (families.length + 1)
+        });
+
+        saveData();
+        renderAll();
+        calculateSettlement();
+    };
+
+    window.removeFamily = function (familyId) {
+        var i;
+        var targetName = getFamilyNameById(familyId);
+        var newFamilies = [];
+        var newExpenses = [];
+
+        if (families.length <= 2) {
+            alert("가족은 최소 2개 이상 필요합니다.");
+            return;
+        }
+
+        if (!confirm(targetName + "을 삭제할까요?\n해당 가족의 지출 내역도 함께 삭제됩니다.")) {
+            return;
+        }
+
+        for (i = 0; i < families.length; i++) {
+            if (families[i].id !== familyId) {
+                newFamilies.push(families[i]);
+            }
+        }
+
+        for (i = 0; i < expenses.length; i++) {
+            if (expenses[i].familyId !== familyId) {
+                newExpenses.push(expenses[i]);
+            }
+        }
+
+        families = newFamilies;
+        expenses = newExpenses;
+
+        saveData();
+        renderAll();
+        calculateSettlement();
+    };
+
+    window.updateFamilyName = function (familyId, value, shouldCalculate) {
+        var i;
+        var cleanValue = String(value || "").replace(/^\s+|\s+$/g, "");
+
+        for (i = 0; i < families.length; i++) {
+            if (families[i].id === familyId) {
+                families[i].name = cleanValue || "가족 " + (i + 1);
+                break;
+            }
+        }
+
+        saveData();
+        renderFamilySelect();
+        renderSummary();
+        renderExpenseList();
+
+        if (shouldCalculate) {
+            calculateSettlement();
+        }
+    };
+
+    window.addExpense = function () {
+        var familyId = document.getElementById("payerSelect").value;
+        var title = document.getElementById("expenseTitle").value.replace(/^\s+|\s+$/g, "");
+        var amount = parseAmount(document.getElementById("expenseAmount").value);
+
+        if (!familyId) {
+            alert("지출한 가족을 선택해 주세요.");
+            return;
+        }
+
+        if (!title) {
+            alert("지출 내용을 입력해 주세요.");
+            document.getElementById("expenseTitle").focus();
+            return;
+        }
+
+        if (amount <= 0) {
+            alert("금액을 입력해 주세요.");
+            document.getElementById("expenseAmount").focus();
+            return;
+        }
+
+        expenses.push({
+            familyId: familyId,
+            title: title,
+            amount: amount
+        });
+
+        document.getElementById("expenseTitle").value = "";
+        document.getElementById("expenseAmount").value = "";
+        document.getElementById("expenseTitle").focus();
+
+        saveData();
+        renderAll();
+        calculateSettlement();
+    };
+
+    window.removeExpense = function (index) {
+        if (index < 0 || index >= expenses.length) {
+            return;
+        }
+
+        expenses.splice(index, 1);
+        saveData();
+        renderAll();
+        calculateSettlement();
+    };
+
+    window.calculateSettlement = function () {
+        var data = getSettlementData();
+        var html = "";
+        var i;
+
+        if (data.familyCount < 2) {
+            document.getElementById("resultArea").innerHTML = '<div class="empty">가족을 2개 이상 입력해 주세요.</div>';
+            return;
+        }
+
+        if (data.totalAmount <= 0) {
+            document.getElementById("resultArea").innerHTML = '<div class="empty">정산할 지출 금액이 없습니다.</div>';
+            return;
+        }
+
         html += '<div class="result-total">';
         html += '    <div class="result-box">';
         html += '        <div class="result-label">전체 지출</div>';
-        html += '        <div class="result-value">' + numberFormat(totalAmount) + '원</div>';
+        html += '        <div class="result-value">' + numberFormat(data.totalAmount) + '원</div>';
         html += '    </div>';
         html += '    <div class="result-box">';
         html += '        <div class="result-label">가족당 부담액</div>';
-        html += '        <div class="result-value">' + numberFormat(shareAmount) + '원</div>';
+        html += '        <div class="result-value">' + numberFormat(data.shareAmount) + '원</div>';
         html += '    </div>';
         html += '    <div class="result-box">';
         html += '        <div class="result-label">올림 기준 총 부담액</div>';
-        html += '        <div class="result-value">' + numberFormat(roundedTotal) + '원</div>';
+        html += '        <div class="result-value">' + numberFormat(data.roundedTotal) + '원</div>';
         html += '    </div>';
         html += '</div>';
 
-        if (roundedDiff > 0) {
-            html += '<div class="warning-note">총액이 3으로 나누어떨어지지 않아 가족당 부담액을 올림 처리했습니다. 실제 지출액보다 ' + numberFormat(roundedDiff) + '원 크게 계산됩니다.</div>';
+        if (data.roundedDiff > 0) {
+            html += '<div class="warning-note">총액이 가족 수로 나누어떨어지지 않아 가족당 부담액을 올림 처리했습니다. 실제 지출액보다 ' + numberFormat(data.roundedDiff) + '원 크게 계산됩니다.</div>';
         }
 
         html += '<div class="note">';
-        html += '기준: 전체 지출 ' + numberFormat(totalAmount) + '원 ÷ 3가족 = 가족당 ' + numberFormat(shareAmount) + '원 부담';
+        html += '기준: 전체 지출 ' + numberFormat(data.totalAmount) + '원 ÷ ' + data.familyCount + '가족 = 가족당 ' + numberFormat(data.shareAmount) + '원 부담';
         html += '</div>';
 
-        if (!settlements.length) {
+        if (!data.settlements.length) {
             html += '<div class="empty" style="margin-top:14px;">추가로 주고받을 금액이 없습니다.</div>';
         } else {
             html += '<div class="settlement-list" style="margin-top:14px;">';
 
-            for (i = 0; i < settlements.length; i++) {
+            for (i = 0; i < data.settlements.length; i++) {
                 html += '<div class="settlement-item">';
-                html += '    ' + escapeHtml(settlements[i].from);
+                html += '    ' + escapeHtml(data.settlements[i].from);
                 html += '    <span class="settlement-arrow">→</span>';
-                html += '    ' + escapeHtml(settlements[i].to);
+                html += '    ' + escapeHtml(data.settlements[i].to);
                 html += '    <span class="settlement-arrow">:</span>';
-                html += '    <span class="settlement-money">' + numberFormat(settlements[i].amount) + '원</span>';
+                html += '    <span class="settlement-money">' + numberFormat(data.settlements[i].amount) + '원</span>';
                 html += '</div>';
             }
 
@@ -833,83 +1034,42 @@
     };
 
     window.copyResult = function () {
-        var names = getFamilyNames();
-        var totals = getTotals();
-        var totalAmount = totals[0] + totals[1] + totals[2];
-        var shareAmount = Math.ceil(totalAmount / 3);
-        var roundedTotal = shareAmount * 3;
-        var roundedDiff = roundedTotal - totalAmount;
-        var payers = [];
-        var receivers = [];
+        var data = getSettlementData();
         var lines = [];
         var i;
-        var diff;
-        var payer;
-        var receiver;
-        var moveAmount;
+        var family;
 
-        if (totalAmount <= 0) {
+        if (data.totalAmount <= 0) {
             alert("복사할 정산 결과가 없습니다.");
             return;
         }
 
-        lines.push("[3가족 모임 비용 정산]");
-        lines.push("전체 지출: " + numberFormat(totalAmount) + "원");
-        lines.push("가족당 부담액: " + numberFormat(shareAmount) + "원");
-        lines.push("올림 기준 총 부담액: " + numberFormat(roundedTotal) + "원");
+        lines.push("[가족 모임 비용 정산]");
+        lines.push("전체 지출: " + numberFormat(data.totalAmount) + "원");
+        lines.push("가족 수: " + data.familyCount + "가족");
+        lines.push("가족당 부담액: " + numberFormat(data.shareAmount) + "원");
+        lines.push("올림 기준 총 부담액: " + numberFormat(data.roundedTotal) + "원");
 
-        if (roundedDiff > 0) {
-            lines.push("올림 차액: " + numberFormat(roundedDiff) + "원");
+        if (data.roundedDiff > 0) {
+            lines.push("올림 차액: " + numberFormat(data.roundedDiff) + "원");
         }
 
         lines.push("");
 
-        for (i = 0; i < 3; i++) {
-            lines.push(names[i] + " 지출: " + numberFormat(totals[i]) + "원");
+        for (i = 0; i < families.length; i++) {
+            family = families[i];
+            lines.push((family.name || "가족 " + (i + 1)) + " 지출: " + numberFormat(data.totals[family.id]) + "원");
         }
 
         lines.push("");
         lines.push("[보낼 금액]");
 
-        for (i = 0; i < 3; i++) {
-            diff = totals[i] - shareAmount;
-
-            if (diff > 0) {
-                receivers.push({
-                    name: names[i],
-                    amount: diff
-                });
-            } else if (diff < 0) {
-                payers.push({
-                    name: names[i],
-                    amount: Math.abs(diff)
-                });
-            }
-        }
-
-        while (payers.length > 0 && receivers.length > 0) {
-            payer = payers[0];
-            receiver = receivers[0];
-            moveAmount = Math.min(payer.amount, receiver.amount);
-
-            if (moveAmount > 0) {
-                lines.push(payer.name + " → " + receiver.name + " : " + numberFormat(moveAmount) + "원");
-            }
-
-            payer.amount -= moveAmount;
-            receiver.amount -= moveAmount;
-
-            if (payer.amount <= 0) {
-                payers.shift();
-            }
-
-            if (receiver.amount <= 0) {
-                receivers.shift();
-            }
-        }
-
-        if (lines[lines.length - 1] === "[보낼 금액]") {
+        if (!data.settlements.length) {
             lines.push("추가로 주고받을 금액 없음");
+        } else {
+            for (i = 0; i < data.settlements.length; i++) {
+                lines.push(data.settlements[i].from + " → " + data.settlements[i].to + " : " + numberFormat(data.settlements[i].amount) + "원");
+            }
         }
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -948,10 +1108,8 @@
             return;
         }
 
-        expenses = [];
-        document.getElementById("familyName0").value = "가족 1";
-        document.getElementById("familyName1").value = "가족 2";
-        document.getElementById("familyName2").value = "가족 3";
+        initDefaultData();
+
         document.getElementById("expenseTitle").value = "";
         document.getElementById("expenseAmount").value = "";
         document.getElementById("resultArea").innerHTML = '<div class="empty">지출 내역을 추가한 뒤 정산 계산 버튼을 눌러주세요.</div>';
@@ -966,21 +1124,6 @@
     };
 
     function bindEvents() {
-        var i;
-
-        for (i = 0; i < 3; i++) {
-            document.getElementById("familyName" + i).onkeyup = function () {
-                renderAll();
-                saveData();
-            };
-
-            document.getElementById("familyName" + i).onchange = function () {
-                renderAll();
-                saveData();
-                calculateSettlement();
-            };
-        }
-
         document.getElementById("expenseAmount").onkeyup = function (event) {
             var amount = parseAmount(this.value);
 
